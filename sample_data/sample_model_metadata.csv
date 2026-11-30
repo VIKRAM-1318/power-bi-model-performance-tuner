@@ -1,0 +1,15 @@
+table_name,column_name,data_type,row_count,distinct_count,relationship_type,cross_filter_direction,is_used_in_reports,is_partitioned
+Sales,OrderLineID,Int64,2400000,2400000,none,none,true,false
+Sales,OrderDate,Date,2400000,1095,many-to-one,single,true,false
+Sales,CustomerID,Int64,2400000,480000,many-to-one,single,true,false
+Sales,ProductID,Int64,2400000,1200,many-to-many,single,true,false
+Sales,SalesAmount,Decimal,2400000,45000,none,none,true,false
+Sales,SalespersonNotes,String,2400000,1900000,none,none,false,false
+Customer,CustomerID,Int64,500000,500000,one-to-many,single,true,false
+Customer,Email,String,500000,480000,none,none,true,false
+Customer,Segment,String,500000,4,none,none,true,false
+Product,ProductID,Int64,1200,1200,one-to-many,single,true,false
+Product,ProductName,String,1200,1176,none,none,true,false
+Date,Date,Date,1095,1095,one-to-many,single,true,false
+Store,StoreID,Int64,250,250,one-to-many,single,true,false
+Store,Region,String,250,12,one-to-many,both,false,false
