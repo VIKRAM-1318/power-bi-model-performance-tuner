@@ -1,101 +1,112 @@
 # Power BI Model Performance Tuner
 
-**Paid skill — $15 one-time** · by Vikram R · [Agensi](https://agensi.io/skills/power-bi-model-performance-tuner) · [Agensi creator profile](https://www.agensi.io/creators/agensi-io-creators-vikram-r) · [LinkedIn](https://www.linkedin.com/in/vikram1318) · [GitHub](https://github.com/VIKRAM-1318)
+Audit Power BI semantic-model metadata—tables, columns, cardinality, relationships, and partitioning—for performance bottlenecks and receive a prioritised tuning plan with concrete remediation steps.
 
-Audit your Power BI *model* — tables, columns, cardinality, relationships — for performance risks, and get a prioritised tuning plan where every finding has a concrete fix and an estimated impact.
+- **Full Package on Agensi ($15 one-time):** https://agensi.io/skills/power-bi-model-performance-tuner
+- **Maintainer:** Vikram R · [GitHub](https://github.com/VIKRAM-1318) · [LinkedIn](https://www.linkedin.com/in/vikram1318)
+- **License:** Commercial-Restricted Notice — see [LICENSE.md](LICENSE.md)
 
-> **Get the full skill on Agensi:** https://agensi.io/skills/power-bi-model-performance-tuner
->
-> This repo is a showcase only: architecture, sample input, and the verified sample output. The full skill package (SKILL.md, scripts, references, templates) is sold on Agensi.
+> **Showcase Repository:** This repository contains the architecture overview, fictional sample model metadata (`sample_data/sample_model_metadata.csv`), a local metadata schema validator (`scripts/validate_metadata_csv.py`), and verified sample output. The full skill package (`SKILL.md`, tuning pipeline, output validator, references, and templates) is distributed on Agensi.
 
-## The problem
+---
 
-Power BI models grow one column at a time, and four failure modes keep showing up:
+## Project Overview
 
-1. **High-cardinality text** — a near-unique text column (email, free-text notes) forces a huge dictionary, slow compression, and slow grouping.
-2. **Bad relationships** — many-to-many and bi-directional relationships create ambiguous filter paths and expensive joins.
-3. **Unused columns** — a column nobody uses still costs storage and refresh time on every row.
-4. **Wide, unpartitioned fact tables** — every query scans a wide table, and every refresh is a full refresh.
+Power BI models degrade gradually as unused columns, high-cardinality text fields, bi-directional filters, and wide unpartitioned fact tables accumulate:
 
-Each one is cheap to fix once found and expensive to debug in a meeting. This skill finds them before the meeting — and tells you which fix to do first.
+1. **High-cardinality text** (`Customer[Email]`, `Sales[SalespersonNotes]`) bloats VertiPaq dictionaries and slows grouping.
+2. **Risky relationships** (`MANY_TO_MANY`, `BI_DIRECTIONAL_REL`) introduce ambiguous filter paths and expensive cross-table joins.
+3. **Unused columns** consume memory and refresh duration without powering any visual.
+4. **Wide, unpartitioned fact tables** force full-table scans and full dataset refreshes.
+
+---
+
+## Key Capabilities (Full Package)
+
+- **7 Deterministic Metadata Checks:** `HIGH_CARDINALITY`, `MANY_TO_MANY`, `BI_DIRECTIONAL_REL`, `UNUSED_COLUMN`, `WIDE_FACT_TABLE`, `NEAR_UNIQUE_TEXT`, and `NO_PARTITIONING_HINT`.
+- **Ranked Remediation Plan:** Findings ordered `High` → `Medium` → `Low` with actionable fixes and clean columns listed separately.
+- **Local & Read-Only:** No `.pbix` binary parsing, no live Power BI service connection, no DAX execution, and no network egress.
+
+---
 
 ## Architecture
 
-Script-first, stdlib-only, no Power BI connection:
-
-```text
-model-metadata CSV ──▶ main_pipeline.py ──▶ prioritised tuning plan (Markdown + JSON)
-                                                   │
-                                                   ▼
-                                             validate_output.py
-                                             (schema · ranked order · counts)
-                                                   │
-                                                   ▼
-                                             tuning plan + fixes + clean columns
+```mermaid
+flowchart LR
+    A["model-metadata CSV"] --> B["validate_metadata_csv.py (Showcase Schema Check)"]
+    B --> C["main_pipeline.py (Full Package: 7 Checks)"]
+    C --> D["Prioritised Tuning Plan (Markdown + JSON)"]
+    D --> E["validate_output.py (Schema, Order & Count Gate)"]
+    E --> F["Tuning Plan + Fixes + Clean Columns"]
 ```
 
-- `scripts/main_pipeline.py` — seven deterministic checks; CLI with `--input`, `--output`, `--json`.
-- `scripts/validate_output.py` — gates the report; must print `Validation passed: 0 errors` before delivery.
-- Seven checks: `HIGH_CARDINALITY`, `MANY_TO_MANY`, `BI_DIRECTIONAL_REL`, `UNUSED_COLUMN`, `WIDE_FACT_TABLE`, `NEAR_UNIQUE_TEXT`, `NO_PARTITIONING_HINT`.
-- No model metadata leaves your machine. No credentials. No .pbix parsing. No DAX execution. No `eval`/`exec` on untrusted input.
+---
 
-## How this differs from the DAX Measure Audit
-
-The free Power BI DAX Measure Audit reads DAX *text* and flags slow iterators, wrong totals, and missing filters. This skill reads model *metadata* and flags the shape of the model itself — cardinality, relationships, unused columns, table width. Use both: fix the model first, then the measures.
-
-## Verified sample output
-
-Real dry run on the fictional US retail sample model (5 tables, 14 columns, 2.4M-row Sales fact), 2026-11-30:
+## Tuning Plan Dashboard Wireframe
 
 ```text
-Tables audited: 5
-Columns audited: 14
-Columns with findings: 5
-Total findings: 9
-High: 4 | Medium: 3 | Low: 2
-1. [High] Customer[Email] — HIGH_CARDINALITY (96% unique: 480,000 distinct in 500,000 rows)
-2. [High] Sales[ProductID] — MANY_TO_MANY (Relationships)
-3. [High] Sales[SalespersonNotes] — HIGH_CARDINALITY (79% unique: 1,900,000 distinct in 2,400,000 rows)
-4. [High] Store[Region] — BI_DIRECTIONAL_REL (Relationships)
-5. [Medium] Sales (whole table) — WIDE_FACT_TABLE (6 columns across 2,400,000 rows)
-6. [Medium] Sales[SalespersonNotes] — UNUSED_COLUMN (unused, still costs 2,400,000 rows)
-7. [Medium] Store[Region] — UNUSED_COLUMN (unused)
-8. [Low] Product[ProductName] — NEAR_UNIQUE_TEXT (98% unique in a small table)
-9. [Low] Sales (whole table) — NO_PARTITIONING_HINT (2,400,000 rows, no partitioning hint)
++----------------------------------------------------------------------------------+
+| POWER BI MODEL PERFORMANCE TUNER          Model: US Retail Sample (5 Tables)     |
+| Columns Audited: 14  |  With Findings: 5  |  High: 4  |  Medium: 3  |  Low: 2    |
++----------------------------------------------------------------------------------+
+| Rank | Sev    | Target                  | Rule                 | Impact / Detail |
+|------+--------+-------------------------+----------------------+-----------------|
+|    1 | High   | Customer[Email]         | HIGH_CARDINALITY     | 96% unique/500K |
+|    2 | High   | Sales[ProductID]        | MANY_TO_MANY         | Ambiguous join  |
+|    3 | High   | Sales[SalespersonNotes] | HIGH_CARDINALITY     | 79% unique/2.4M |
+|    4 | High   | Store[Region]           | BI_DIRECTIONAL_REL   | Expensive filter|
+|    5 | Medium | Sales (whole table)     | WIDE_FACT_TABLE      | 6 cols x 2.4M   |
+|    6 | Medium | Sales[SalespersonNotes] | UNUSED_COLUMN        | Drop unused col |
+|    7 | Medium | Store[Region]           | UNUSED_COLUMN        | Drop unused col |
+|    8 | Low    | Product[ProductName]    | NEAR_UNIQUE_TEXT     | 98% unique/1.2K |
+|    9 | Low    | Sales (whole table)     | NO_PARTITIONING_HINT | 2.4M unpart.    |
++----------------------------------------------------------------------------------+
+| Top Fix: Drop Sales[SalespersonNotes] (unused + 79% unique across 2.4M rows)     |
++----------------------------------------------------------------------------------+
 ```
 
-Top fix: `Sales[SalespersonNotes]` is unused *and* 79% unique across 2.4M rows — delete it and the model gets smaller, refresh gets shorter, and no visual changes at all, because nothing references it. Validator result: `Validation passed: 0 errors`. Clean columns: Sales[OrderLineID], Sales[OrderDate], Sales[CustomerID], Sales[SalesAmount], Customer[CustomerID], Customer[Segment], Product[ProductID], Date[Date], Store[StoreID].
+---
 
-## What's in the full skill
+## Repository Structure
 
 ```text
-├── SKILL.md                        # Gated multi-stage workflow, [ASSUMPTION] discipline
-├── README.md
-├── CHANGELOG.md
-├── LICENSE                         # Commercial-Restricted Notice
-├── requirements.txt                # Stdlib only — no third-party deps
+power-bi-model-performance-tuner/
+├── README.md                              # Architecture, sample output, showcase guide
+├── LICENSE.md                             # Commercial-Restricted Notice
+├── .gitignore                             # Python, .pbix/.pbit, and editor ignores
 ├── scripts/
-│   ├── main_pipeline.py
-│   └── validate_output.py
-├── references/
-│   ├── decision_matrix.md          # Senior heuristics / trade-off rules
-│   └── failure_modes.md            # Common traps & recovery
-├── templates/
-│   └── output_template.md
-└── sample_data/
-    ├── sample_input.csv            # Fictional US retail model metadata
-    └── expected_output.md          # Verified dry-run output
+│   └── validate_metadata_csv.py           # Local CSV schema & consistency validator
+├── sample_data/
+│   └── sample_model_metadata.csv          # Fictional 5-table, 14-column retail model
+└── tests/
+    └── test_metadata_schema.py            # Automated schema validator tests (pytest)
 ```
 
-## Pricing & support
+---
 
-**$15 one-time** on Agensi: https://agensi.io/skills/power-bi-model-performance-tuner
+## Setup & Usage
 
-Questions or issues: open an issue on GitHub, or reach Vikram via [LinkedIn](https://www.linkedin.com/in/vikram1318).
+Requires **Python 3.9+** (standard library only for the schema validator; `pytest` for tests).
 
-## Limits
+```powershell
+git clone https://github.com/VIKRAM-1318/power-bi-model-performance-tuner.git
+cd power-bi-model-performance-tuner
+python scripts/validate_metadata_csv.py --input sample_data/sample_model_metadata.csv
+```
 
-- Static metadata checks only — they catch common model-shape risks, not every slow query. Confirm with Performance Analyzer / VertiPaq Analyzer before remodelling a production model.
-- Row counts and distinct counts come from the input CSV; if the input numbers are stale, severity is wrong.
-- Estimated impacts are estimates, not measured results.
-- No live Power BI connection, no .pbix parsing, no DAX execution, no refresh. Sample data is fictional.
+---
+
+## Testing & Verification
+
+```powershell
+python -m py_compile scripts/validate_metadata_csv.py tests/test_metadata_schema.py
+python -m pytest -v
+```
+
+---
+
+## Limits & Security
+
+- Static metadata checks only—confirm structural changes with Performance Analyzer or VertiPaq Analyzer before modifying a production semantic model.
+- Row counts and distinct counts are only as accurate as the exported metadata CSV.
+- Never commit `.pbix` or `.pbit` files containing production data to version control.
